@@ -1,0 +1,1383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MAGIC PHOTOBOOTH</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Creepster&family=Special+Elite&family=VT323&display=swap');
+
+:root {
+  --red: #c0392b;
+  --red-glow: #ff3322;
+  --dim-red: #6a1515;
+  --bg: #080606;
+  --panel: #100c0c;
+  --gold: #e8b84b;
+  --text: #d4c4a0;
+  --blue-glow: #4488ff;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body {
+  width: 100%; height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  font-family: 'Special Elite', cursive;
+  color: var(--text);
+  user-select: none;
+}
+
+/* ============ BACKGROUND ============ */
+.bg-scene {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+}
+
+/* Dark forest wallpaper via layered SVG radial trees */
+.bg-scene::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 60% 40% at 50% 110%, #1a0a00 0%, transparent 70%),
+    radial-gradient(ellipse 100% 60% at 50% 100%, #0d0505 0%, #080606 100%);
+}
+
+/* Stars */
+.stars {
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(1px 1px at 10% 15%, rgba(255,255,255,0.7) 0%, transparent 100%),
+    radial-gradient(1px 1px at 20% 8%, rgba(255,255,255,0.5) 0%, transparent 100%),
+    radial-gradient(1.5px 1.5px at 35% 12%, rgba(255,255,255,0.8) 0%, transparent 100%),
+    radial-gradient(1px 1px at 50% 5%, rgba(255,255,255,0.6) 0%, transparent 100%),
+    radial-gradient(1px 1px at 65% 18%, rgba(255,255,255,0.5) 0%, transparent 100%),
+    radial-gradient(1.5px 1.5px at 80% 10%, rgba(255,255,255,0.7) 0%, transparent 100%),
+    radial-gradient(1px 1px at 92% 25%, rgba(255,255,255,0.6) 0%, transparent 100%),
+    radial-gradient(1px 1px at 5% 35%, rgba(255,255,255,0.4) 0%, transparent 100%),
+    radial-gradient(1px 1px at 88% 40%, rgba(255,255,255,0.5) 0%, transparent 100%),
+    radial-gradient(2px 2px at 45% 22%, rgba(180,200,255,0.9) 0%, transparent 100%),
+    radial-gradient(1px 1px at 72% 30%, rgba(255,255,255,0.4) 0%, transparent 100%),
+    radial-gradient(1px 1px at 15% 48%, rgba(255,255,255,0.3) 0%, transparent 100%);
+  animation: starTwinkle 6s ease-in-out infinite alternate;
+}
+
+@keyframes starTwinkle {
+  0% { opacity: 0.6; }
+  100% { opacity: 1; }
+}
+
+/* Upside down particles floating */
+.particles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.particle {
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(180, 100, 255, 0.6);
+  animation: float linear infinite;
+}
+
+@keyframes float {
+  0% { transform: translateY(100vh) translateX(0); opacity: 0; }
+  10% { opacity: 1; }
+  90% { opacity: 0.5; }
+  100% { transform: translateY(-20vh) translateX(var(--drift)); opacity: 0; }
+}
+
+/* Trees silhouette as SVG background */
+.forest {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 45%;
+  pointer-events: none;
+}
+
+/* Red vine-like things on edges */
+.vine-left, .vine-right {
+  position: absolute;
+  top: 0;
+  width: 80px;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+.vine-left { left: 0; }
+.vine-right { right: 0; transform: scaleX(-1); }
+
+/* ============ WINDOW CHROME ============ */
+.titlebar {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  background: rgba(8,6,6,0.9);
+  border-bottom: 1px solid #1a0808;
+  -webkit-app-region: drag;
+  z-index: 1000;
+}
+
+.titlebar-title {
+  font-family: 'Creepster', cursive;
+  font-size: 16px;
+  color: var(--red-glow);
+  text-shadow: 0 0 10px var(--red-glow);
+  letter-spacing: 4px;
+}
+
+.titlebar-controls {
+  display: flex;
+  gap: 8px;
+  -webkit-app-region: no-drag;
+}
+
+.tb-btn {
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  border: none;
+  cursor: pointer;
+  transition: filter 0.2s;
+}
+.tb-btn:hover { filter: brightness(1.4); }
+.tb-close { background: #c0392b; }
+.tb-min { background: #b8860b; }
+.tb-max { background: #27ae60; }
+
+/* ============ MAIN LAYOUT ============ */
+.app {
+  position: fixed;
+  inset: 0;
+  padding-top: 36px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.app > * { pointer-events: all; }
+
+/* ============ LIGHTS BAR ============ */
+.lights-section {
+  width: 100%;
+  padding: 6px 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  position: relative;
+}
+
+.wire-line {
+  width: 100%;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, #2a2a2a 3%, #3a3a3a 50%, #2a2a2a 97%, transparent);
+  position: relative;
+}
+
+.lights-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  width: 100%;
+  padding: 0 8px;
+  position: relative;
+  top: -1px;
+  box-sizing: border-box;
+}
+
+.bulb-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1;
+}
+
+.bulb-stem {
+  width: 2px;
+  height: 10px;
+  background: #333;
+}
+
+.bulb {
+  width: 16px;
+  height: 22px;
+  border-radius: 50% 50% 45% 45%;
+  position: relative;
+  transition: filter 0.1s;
+}
+
+.bulb::after {
+  content: '';
+  position: absolute;
+  top: 25%;
+  left: 22%;
+  width: 30%;
+  height: 28%;
+  background: rgba(255,255,255,0.45);
+  border-radius: 50%;
+  filter: blur(1px);
+}
+
+/* ============ TITLE ============ */
+.main-title {
+  font-family: 'Creepster', cursive;
+  font-size: clamp(48px, 6.5vw, 82px);
+  color: var(--red-glow);
+  text-shadow:
+    0 0 15px var(--red-glow),
+    0 0 40px var(--red),
+    0 0 80px var(--dim-red),
+    0 0 120px rgba(192,57,43,0.3);
+  letter-spacing: 10px;
+  text-align: center;
+  margin: 0px 0 0px;
+  animation: titleFlicker 10s infinite;
+  line-height: 1;
+}
+
+.main-tagline {
+  font-family: 'VT323', monospace;
+  font-size: clamp(13px, 1.4vw, 18px);
+  color: #7a5535;
+  letter-spacing: 5px;
+  text-align: center;
+  margin: 0 0 4px;
+  text-transform: uppercase;
+  text-shadow: 0 0 8px rgba(232,184,75,0.3);
+}
+
+@keyframes titleFlicker {
+  0%,82%,84%,86%,100% {
+    opacity:1;
+    text-shadow: 0 0 15px var(--red-glow), 0 0 40px var(--red), 0 0 80px var(--dim-red), 0 0 120px rgba(192,57,43,0.3);
+  }
+  83% { opacity:0.5; text-shadow:none; }
+  85% { opacity:1; text-shadow: 0 0 10px var(--red-glow); }
+  87% { opacity: 0.7; }
+}
+
+/* ============ CENTER ROW ============ */
+.center-row {
+  display: flex;
+  gap: 18px;
+  align-items: flex-start;
+  width: 100%;
+  max-width: 1120px;
+  padding: 0 20px;
+  flex: 1;
+  min-height: 0;
+}
+
+/* ============ CAMERA PANEL ============ */
+.camera-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.camera-panel {
+  position: relative;
+  background: #000;
+  border: 3px solid var(--dim-red);
+  box-shadow:
+    0 0 0 1px #0a0505,
+    0 0 30px rgba(192,57,43,0.35),
+    0 0 60px rgba(192,57,43,0.15),
+    inset 0 0 40px rgba(0,0,0,0.9);
+  overflow: hidden;
+}
+
+/* CRT scanlines */
+.camera-panel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 3px,
+    rgba(0,0,0,0.12) 3px,
+    rgba(0,0,0,0.12) 4px
+  );
+  pointer-events: none;
+  z-index: 8;
+}
+
+/* Alphabet strip at top of camera */
+.alphabet-strip {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  background: linear-gradient(rgba(0,0,0,0.85), rgba(0,0,0,0.6));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px;
+  padding: 5px 8px;
+  z-index: 6;
+  border-bottom: 1px solid #1a0808;
+}
+
+.alpha-letter {
+  font-family: 'Special Elite', cursive;
+  font-size: 15px;
+  color: #7a5a30;
+  padding: 1px 3px;
+  transition: all 0.2s;
+  position: relative;
+}
+
+.alpha-letter.lit {
+  color: #fff8e0;
+  text-shadow: 0 0 8px #ff8800, 0 0 20px #ff6600, 0 0 40px #cc3300;
+  animation: letterPop 0.3s ease-out;
+}
+
+@keyframes letterPop {
+  0% { transform: scale(1.6) translateY(-2px); }
+  100% { transform: scale(1); }
+}
+
+#videoEl {
+  width: 100%;
+  display: block;
+  transform: scaleX(-1);
+  filter: contrast(1.05) brightness(0.9) saturate(0.9);
+}
+
+#handCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%; height: 100%;
+  z-index: 5;
+  pointer-events: none;
+  transform: scaleX(-1);
+  opacity: 0.6;
+}
+
+.gesture-badge {
+  position: absolute;
+  top: 46px;
+  right: 10px;
+  font-family: 'VT323', monospace;
+  font-size: 13px;
+  letter-spacing: 1px;
+  color: #444;
+  background: rgba(0,0,0,0.7);
+  border: 1px solid #1a0808;
+  padding: 3px 8px;
+  z-index: 7;
+  transition: all 0.3s;
+}
+
+.gesture-badge.on {
+  color: var(--gold);
+  border-color: var(--gold);
+  text-shadow: 0 0 8px var(--gold);
+  box-shadow: 0 0 12px rgba(232,184,75,0.3);
+}
+
+/* Hold progress ring */
+.hold-ring-wrap {
+  position: absolute;
+  top: 50px;
+  left: 12px;
+  z-index: 7;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.hold-ring-wrap.visible { opacity: 1; }
+
+.hold-ring {
+  transform: rotate(-90deg);
+}
+
+.hold-ring-bg { fill: none; stroke: rgba(255,255,255,0.1); stroke-width: 4; }
+.hold-ring-fill {
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: 125.6;
+  stroke-dashoffset: 125.6;
+  filter: drop-shadow(0 0 6px var(--gold));
+  transition: stroke-dashoffset 0.1s linear;
+}
+
+.hold-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'VT323', monospace;
+  font-size: 11px;
+  color: var(--gold);
+  top: 0;
+  transform: none;
+}
+
+/* Status bar */
+.status-bar {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  background: linear-gradient(transparent, rgba(0,0,0,0.88) 40%);
+  padding: 24px 14px 10px;
+  z-index: 7;
+}
+
+.status-text {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-family: 'VT323', monospace;
+  font-size: 18px;
+  color: var(--gold);
+  text-shadow: 0 0 10px rgba(232,184,75,0.5);
+  letter-spacing: 2px;
+}
+
+.status-icon { animation: iconBounce 1.2s ease-in-out infinite; }
+
+@keyframes iconBounce {
+  0%,100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-4px) rotate(-5deg); }
+}
+
+/* Countdown */
+.countdown-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 20;
+  background: rgba(0,0,0,0.45);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.countdown-overlay.active { opacity: 1; }
+
+.countdown-num {
+  font-family: 'Creepster', cursive;
+  font-size: 200px;
+  color: var(--red-glow);
+  text-shadow: 0 0 30px var(--red-glow), 0 0 70px var(--red);
+  line-height: 1;
+  animation: countDrop 0.7s cubic-bezier(0.17,0.67,0.35,1.1);
+}
+
+@keyframes countDrop {
+  0% { transform: scale(2.5) translateY(-20px); opacity: 0; }
+  60% { opacity: 1; }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+
+.flash-overlay {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  z-index: 30;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Save toast */
+.save-toast {
+  position: absolute;
+  bottom: 50px;
+  left: 50%;
+  transform: translateX(-50%) translateY(80px);
+  background: rgba(8,6,6,0.92);
+  border: 1px solid #27ae60;
+  color: #2ecc71;
+  font-family: 'VT323', monospace;
+  font-size: 15px;
+  letter-spacing: 2px;
+  padding: 8px 18px;
+  z-index: 40;
+  white-space: nowrap;
+  opacity: 0;
+  transition: all 0.5s cubic-bezier(0.17,0.67,0.35,1.5);
+  text-shadow: 0 0 10px #27ae60;
+  box-shadow: 0 0 20px rgba(39,174,96,0.3);
+}
+
+.save-toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* ============ STRIP PANEL ============ */
+.strip-panel {
+  width: 148px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+}
+
+.strip-header {
+  font-family: 'VT323', monospace;
+  font-size: 13px;
+  letter-spacing: 3px;
+  color: var(--dim-red);
+  text-transform: uppercase;
+  text-align: center;
+}
+
+.strip-frame {
+  width: 100%;
+  background: var(--panel);
+  border: 2px solid var(--dim-red);
+  box-shadow: 0 0 20px rgba(192,57,43,0.2), inset 0 0 20px rgba(0,0,0,0.6);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.strip-slot {
+  width: 100%;
+  aspect-ratio: 4/3;
+  background: #0d0808;
+  border: 1px solid #1a0808;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  position: relative;
+}
+
+.strip-slot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+  filter: sepia(0.25) contrast(1.1);
+}
+
+.slot-num {
+  font-family: 'Creepster', cursive;
+  font-size: 28px;
+  color: #1f0f0f;
+}
+
+.slot-glow {
+  position: absolute;
+  inset: 0;
+  border: 3px solid transparent;
+  pointer-events: none;
+}
+
+.slot-glow.active {
+  border-color: var(--red-glow);
+  box-shadow: inset 0 0 20px rgba(255,50,34,0.45);
+  animation: slotPulse 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes slotPulse {
+  from { box-shadow: inset 0 0 10px rgba(255,50,34,0.2); }
+  to { box-shadow: inset 0 0 28px rgba(255,50,34,0.7); }
+}
+
+.strip-footer {
+  padding: 4px 0 2px;
+  text-align: center;
+}
+
+.strip-label-text {
+  font-family: 'Creepster', cursive;
+  font-size: 15px;
+  color: var(--red);
+  text-shadow: 0 0 8px var(--red);
+  letter-spacing: 1px;
+  line-height: 1.1;
+}
+
+.strip-tagline {
+  font-family: 'VT323', monospace;
+  font-size: 10px;
+  color: #5a3520;
+  letter-spacing: 1px;
+}
+
+.strip-date {
+  font-family: 'VT323', monospace;
+  font-size: 10px;
+  color: #3a2020;
+  letter-spacing: 1px;
+}
+
+.photo-counter {
+  font-family: 'Creepster', cursive;
+  font-size: 38px;
+  color: var(--red-glow);
+  text-shadow: 0 0 12px var(--red);
+  text-align: center;
+  line-height: 1;
+}
+
+.folder-path {
+  font-family: 'VT323', monospace;
+  font-size: 10px;
+  color: #2a1818;
+  letter-spacing: 1px;
+  text-align: center;
+  word-break: break-all;
+  line-height: 1.3;
+}
+
+/* ============ SVG BACKGROUND ELEMENTS ============ */
+canvas { display: none; }
+
+/* Upside Down mist */
+.mist {
+  position: fixed;
+  bottom: 0;
+  left: 0; right: 0;
+  height: 25%;
+  background: linear-gradient(transparent, rgba(40,10,10,0.6));
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* Noise grain */
+.grain {
+  position: fixed;
+  inset: -200%;
+  width: 400%;
+  height: 400%;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  opacity: 0.04;
+  pointer-events: none;
+  z-index: 999;
+  animation: grainShift 0.15s steps(1) infinite;
+}
+
+@keyframes grainShift {
+  0% { transform: translate(0,0); }
+  10% { transform: translate(-1%,-1%); }
+  20% { transform: translate(1%,0); }
+  30% { transform: translate(0,1%); }
+  40% { transform: translate(-1%,0); }
+  50% { transform: translate(1%,1%); }
+  60% { transform: translate(-1%,1%); }
+  70% { transform: translate(1%,-1%); }
+  80% { transform: translate(-1%,0); }
+  90% { transform: translate(0,-1%); }
+  100% { transform: translate(1%,0); }
+}
+
+/* Vignette */
+.vignette {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(ellipse at center, transparent 35%, rgba(0,0,0,0.8) 100%);
+  pointer-events: none;
+  z-index: 3;
+}
+</style>
+</head>
+<body>
+
+<!-- BG -->
+<div class="bg-scene">
+  <div class="stars"></div>
+  <div class="particles" id="particlesContainer"></div>
+
+  <!-- SVG Forest Silhouette -->
+  <svg class="forest" viewBox="0 0 1200 400" preserveAspectRatio="xMidYMax meet" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="treeGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#0f0505"/>
+        <stop offset="100%" stop-color="#080303"/>
+      </linearGradient>
+      <filter id="treeFog">
+        <feGaussianBlur stdDeviation="2"/>
+      </filter>
+    </defs>
+
+    <!-- Far trees (lighter, blurred) -->
+    <g opacity="0.4" filter="url(#treeFog)">
+      <polygon points="80,280 100,180 120,280" fill="#1a0808"/>
+      <polygon points="200,290 225,170 250,290" fill="#1a0808"/>
+      <polygon points="350,285 375,160 400,285" fill="#1a0808"/>
+      <polygon points="480,280 510,155 540,280" fill="#1a0808"/>
+      <polygon points="640,288 665,162 690,288" fill="#1a0808"/>
+      <polygon points="780,282 808,150 836,282" fill="#1a0808"/>
+      <polygon points="920,285 950,158 980,285" fill="#1a0808"/>
+      <polygon points="1060,280 1090,165 1120,280" fill="#1a0808"/>
+    </g>
+
+    <!-- Mid trees -->
+    <g opacity="0.7">
+      <polygon points="0,350 30,220 60,350" fill="#110606"/>
+      <polygon points="40,360 75,210 110,360" fill="#0f0505"/>
+      <polygon points="120,345 160,195 200,345" fill="#120606"/>
+      <polygon points="170,355 212,200 254,355" fill="#0e0404"/>
+      <polygon points="280,350 320,190 360,350" fill="#110505"/>
+      <polygon points="320,358 365,192 410,358" fill="#0f0505"/>
+      <polygon points="430,348 474,188 518,348" fill="#120606"/>
+      <polygon points="490,355 538,195 586,355" fill="#100505"/>
+      <polygon points="590,348 636,182 682,348" fill="#0d0404"/>
+      <polygon points="650,358 698,196 746,358" fill="#110505"/>
+      <polygon points="740,345 790,180 840,345" fill="#120606"/>
+      <polygon points="800,355 852,190 904,355" fill="#0f0505"/>
+      <polygon points="900,350 952,185 1004,350" fill="#110606"/>
+      <polygon points="970,355 1024,192 1078,355" fill="#100505"/>
+      <polygon points="1080,348 1130,188 1180,348" fill="#0e0404"/>
+      <polygon points="1140,358 1190,198 1240,358" fill="#120606"/>
+    </g>
+
+    <!-- Near trees (darkest, foreground) -->
+    <g fill="#080303">
+      <polygon points="-20,400 25,260 70,400"/>
+      <polygon points="50,400 110,240 170,400"/>
+      <polygon points="145,400 210,230 275,400"/>
+      <polygon points="240,400 305,225 370,400"/>
+      <polygon points="350,400 418,215 486,400"/>
+      <polygon points="450,400 520,220 590,400"/>
+      <polygon points="560,400 632,210 704,400"/>
+      <polygon points="670,400 742,222 814,400"/>
+      <polygon points="780,400 854,215 928,400"/>
+      <polygon points="890,400 965,225 1040,400"/>
+      <polygon points="1000,400 1072,230 1144,400"/>
+      <polygon points="1100,400 1170,245 1240,400"/>
+    </g>
+
+    <!-- Ground -->
+    <rect x="0" y="370" width="1200" height="30" fill="#080303"/>
+  </svg>
+
+  <!-- SVG Vines on sides -->
+  <svg class="vine-left" viewBox="0 0 80 800" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <filter id="vineGlow">
+        <feGaussianBlur stdDeviation="3" result="blur"/>
+        <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+    </defs>
+    <g stroke="#2a0808" stroke-width="2" fill="none" opacity="0.7" filter="url(#vineGlow)">
+      <path d="M0,0 C20,80 -10,160 15,240 C40,320 10,400 20,480 C30,560 5,640 25,720 C40,780 15,800 0,800"/>
+      <path d="M10,50 C35,130 15,200 30,280 C45,360 20,440 35,520 C50,600 25,680 40,750"/>
+      <path d="M20,100 C40,180 10,260 28,340 C46,420 18,500 32,580 C46,660 22,740 38,800"/>
+      <!-- Leaves -->
+      <ellipse cx="18" cy="110" rx="12" ry="6" stroke="#3a1010" fill="#1a0505" transform="rotate(-30,18,110)"/>
+      <ellipse cx="30" cy="245" rx="10" ry="5" stroke="#3a1010" fill="#1a0505" transform="rotate(20,30,245)"/>
+      <ellipse cx="12" cy="380" rx="13" ry="6" stroke="#3a1010" fill="#1a0505" transform="rotate(-15,12,380)"/>
+      <ellipse cx="35" cy="510" rx="11" ry="5" stroke="#3a1010" fill="#1a0505" transform="rotate(35,35,510)"/>
+      <ellipse cx="20" cy="640" rx="12" ry="6" stroke="#3a1010" fill="#1a0505" transform="rotate(-25,20,640)"/>
+    </g>
+  </svg>
+
+  <svg class="vine-right" viewBox="0 0 80 800" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+    <g stroke="#2a0808" stroke-width="2" fill="none" opacity="0.7">
+      <path d="M0,0 C20,80 -10,160 15,240 C40,320 10,400 20,480 C30,560 5,640 25,720 C40,780 15,800 0,800"/>
+      <path d="M10,50 C35,130 15,200 30,280 C45,360 20,440 35,520 C50,600 25,680 40,750"/>
+      <ellipse cx="18" cy="110" rx="12" ry="6" stroke="#3a1010" fill="#1a0505" transform="rotate(-30,18,110)"/>
+      <ellipse cx="30" cy="245" rx="10" ry="5" stroke="#3a1010" fill="#1a0505" transform="rotate(20,30,245)"/>
+      <ellipse cx="12" cy="380" rx="13" ry="6" stroke="#3a1010" fill="#1a0505" transform="rotate(-15,12,380)"/>
+      <ellipse cx="35" cy="510" rx="11" ry="5" stroke="#3a1010" fill="#1a0505" transform="rotate(35,35,510)"/>
+    </g>
+  </svg>
+
+  <!-- Floating Demogorgon spore-like particles handled by JS -->
+  <div class="mist"></div>
+</div>
+
+<div class="vignette"></div>
+<div class="grain"></div>
+
+<!-- TITLEBAR -->
+<div class="titlebar">
+  <div class="titlebar-controls">
+    <button class="tb-btn tb-close" onclick="try{require('electron').ipcRenderer.send('win-close')}catch(e){}"></button>
+    <button class="tb-btn tb-min"   onclick="try{require('electron').ipcRenderer.send('win-minimize')}catch(e){}"></button>
+    <button class="tb-btn tb-max"   onclick="try{require('electron').ipcRenderer.send('win-maximize')}catch(e){}"></button>
+  </div>
+  <div class="titlebar-title">✦ MAGIC 5.0 PHOTOBOOTH ✦</div>
+  <div style="width:60px"></div>
+</div>
+
+<!-- APP -->
+<div class="app">
+
+  <!-- Lights -->
+  <div class="lights-section">
+    <div class="wire-line"></div>
+    <div class="lights-row" id="lightsRow"></div>
+  </div>
+
+  <!-- Title -->
+  <div class="main-title" id="mainTitle">MAGIC 5.0</div>
+  <div class="main-tagline">IEEE MEC SB</div>
+
+  <!-- Center row -->
+  <div class="center-row">
+
+    <!-- Camera -->
+    <div class="camera-wrap">
+      <div class="camera-panel" id="cameraPanel">
+        <div class="alphabet-strip" id="alphabetStrip"></div>
+
+        <video id="videoEl" autoplay playsinline muted></video>
+        <canvas id="handCanvas"></canvas>
+        <canvas id="captureCanvas" style="display:none"></canvas>
+
+        <div class="gesture-badge" id="gestureBadge">· · ·</div>
+
+        <!-- Hold ring -->
+        <div class="hold-ring-wrap" id="holdRingWrap">
+          <svg class="hold-ring" width="52" height="52">
+            <circle class="hold-ring-bg" cx="26" cy="26" r="20"/>
+            <circle class="hold-ring-fill" id="holdRingFill" cx="26" cy="26" r="20"/>
+          </svg>
+          <div class="hold-label">👍</div>
+        </div>
+
+        <div class="status-bar">
+          <div class="status-text">
+            <span class="status-icon" id="statusIcon">👍</span>
+            <span id="statusMsg">SHOW THUMBS UP TO CAPTURE</span>
+          </div>
+        </div>
+
+        <div class="countdown-overlay" id="cntOverlay">
+          <div class="countdown-num" id="cntNum">3</div>
+        </div>
+
+        <div class="flash-overlay" id="flashEl"></div>
+
+        <div class="save-toast" id="saveToast">✓ SAVED TO PHOTOS FOLDER</div>
+      </div>
+    </div>
+
+    <!-- Strip preview -->
+    <div class="strip-panel">
+      <div class="strip-header">▸ STRIP ◂</div>
+
+      <div class="strip-frame">
+        <div class="strip-slot" id="slot0"><div class="slot-num">1</div><div class="slot-glow" id="glow0"></div></div>
+        <div class="strip-slot" id="slot1"><div class="slot-num">2</div><div class="slot-glow" id="glow1"></div></div>
+        <div class="strip-slot" id="slot2"><div class="slot-num">3</div><div class="slot-glow" id="glow2"></div></div>
+        <div class="strip-slot" id="slot3"><div class="slot-num">4</div><div class="slot-glow" id="glow3"></div></div>
+        <div class="strip-footer">
+          <div class="strip-label-text">MAGIC 5.0</div>
+          <div class="strip-tagline">IEEE MEC SB</div>
+          <div class="strip-date" id="stripDate"></div>
+        </div>
+      </div>
+
+      <div class="photo-counter" id="photoCounter">0 / 4</div>
+      <div class="folder-path" id="folderPath">~/Pictures/MagicPhotobooth</div>
+    </div>
+
+  </div>
+</div>
+
+<!-- MediaPipe via CDN -->
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+
+<script>
+// ========== NODE.JS DIRECT ACCESS (Electron nodeIntegration) ==========
+let _fs, _os, _path, SAVE_DIR;
+try {
+  _fs   = require('fs');
+  _os   = require('os');
+  _path = require('path');
+  SAVE_DIR = _path.join(_os.homedir(), 'Pictures', 'MagicPhotobooth');
+  if (!_fs.existsSync(SAVE_DIR)) _fs.mkdirSync(SAVE_DIR, { recursive: true });
+  document.getElementById('folderPath').textContent = '~/Pictures/MagicPhotobooth';
+  console.log('✓ Node.js available, save dir:', SAVE_DIR);
+} catch(e) {
+  console.warn('Node.js not available (browser mode):', e.message);
+  SAVE_DIR = null;
+}
+
+// ========== PARTICLES ==========
+const particlesContainer = document.getElementById('particlesContainer');
+for (let i = 0; i < 18; i++) {
+  const p = document.createElement('div');
+  p.className = 'particle';
+  const size = 2 + Math.random() * 5;
+  const hue = 260 + Math.random() * 60;
+  p.style.cssText = `
+    width:${size}px; height:${size}px;
+    left:${Math.random()*100}%;
+    bottom: -20px;
+    background: hsla(${hue},80%,70%,0.5);
+    box-shadow: 0 0 ${size*3}px hsla(${hue},80%,60%,0.4);
+    animation-duration: ${6+Math.random()*12}s;
+    animation-delay: ${Math.random()*10}s;
+    --drift: ${(Math.random()-0.5)*200}px;
+  `;
+  particlesContainer.appendChild(p);
+}
+
+// ========== BULBS ==========
+const bulbColors = [
+  ['#ff4444','#ff0000'],['#44ff44','#00cc00'],['#4488ff','#2266ff'],
+  ['#ffee44','#ffcc00'],['#ff44ff','#cc00cc'],['#ff8844','#ff6600'],
+  ['#44ffff','#00cccc'],['#ffaacc','#ff6699']
+];
+const lightsRow = document.getElementById('lightsRow');
+for (let i = 0; i < 36; i++) {
+  const [fill, glow] = bulbColors[i % bulbColors.length];
+  const wrap = document.createElement('div');
+  wrap.className = 'bulb-wrap';
+  const stem = document.createElement('div');
+  stem.className = 'bulb-stem';
+  const bulb = document.createElement('div');
+  bulb.className = 'bulb';
+  bulb.style.background = fill;
+  bulb.style.boxShadow = `0 0 8px ${fill}, 0 0 18px ${glow}`;
+  bulb.style.animation = `flicker ${2+Math.random()*5}s ${Math.random()*4}s infinite`;
+  wrap.appendChild(stem);
+  wrap.appendChild(bulb);
+  lightsRow.appendChild(wrap);
+}
+
+// CSS for flicker (injected)
+const flickStyle = document.createElement('style');
+flickStyle.textContent = `
+@keyframes flicker {
+  0%,88%,90%,94%,100% { opacity:1; }
+  89% { opacity:0.1; }
+  91% { opacity:0.8; }
+  93% { opacity:0.2; }
+}`;
+document.head.appendChild(flickStyle);
+
+// ========== ALPHABET ==========
+const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+const alphabetStrip = document.getElementById('alphabetStrip');
+LETTERS.forEach(l => {
+  const el = document.createElement('span');
+  el.className = 'alpha-letter';
+  el.textContent = l;
+  el.id = 'al-' + l;
+  alphabetStrip.appendChild(el);
+});
+
+function lightWord(word, delay = 280) {
+  LETTERS.forEach(l => document.getElementById('al-'+l)?.classList.remove('lit'));
+  let i = 0;
+  const iv = setInterval(() => {
+    if (i >= word.length) { clearInterval(iv); return; }
+    document.getElementById('al-'+word[i].toUpperCase())?.classList.add('lit');
+    i++;
+  }, delay);
+}
+
+// Random ambient flicker
+let ambientActive = true;
+setInterval(() => {
+  if (!ambientActive) return;
+  const l = LETTERS[Math.floor(Math.random() * LETTERS.length)];
+  const el = document.getElementById('al-'+l);
+  if (el) {
+    el.classList.add('lit');
+    setTimeout(() => el.classList.remove('lit'), 300 + Math.random() * 700);
+  }
+}, 600);
+
+// Strip date
+document.getElementById('stripDate').textContent = new Date().toLocaleDateString();
+
+// ========== STATE ==========
+let appState = 'waiting';
+let photos = [];
+let thumbsStart = null;
+const HOLD_MS = 1500;
+const CIRC = 2 * Math.PI * 20; // ring circumference
+
+const videoEl = document.getElementById('videoEl');
+const handCanvas = document.getElementById('handCanvas');
+const captureCanvas = document.getElementById('captureCanvas');
+const hCtx = handCanvas.getContext('2d');
+const cCtx = captureCanvas.getContext('2d');
+const gestureBadge = document.getElementById('gestureBadge');
+const holdRingWrap = document.getElementById('holdRingWrap');
+const holdRingFill = document.getElementById('holdRingFill');
+const statusMsg = document.getElementById('statusMsg');
+const statusIcon = document.getElementById('statusIcon');
+const cntOverlay = document.getElementById('cntOverlay');
+const cntNum = document.getElementById('cntNum');
+const flashEl = document.getElementById('flashEl');
+const saveToast = document.getElementById('saveToast');
+
+// ========== CAMERA ==========
+navigator.mediaDevices.getUserMedia({
+  video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
+  audio: false
+}).then(stream => {
+  videoEl.srcObject = stream;
+  videoEl.onloadedmetadata = () => {
+    handCanvas.width = videoEl.videoWidth;
+    handCanvas.height = videoEl.videoHeight;
+    captureCanvas.width = videoEl.videoWidth;
+    captureCanvas.height = videoEl.videoHeight;
+    initHands();
+  };
+}).catch(err => {
+  statusMsg.textContent = 'CAMERA ERROR: ' + err.message;
+});
+
+// ========== MEDIAPIPE ==========
+function initHands() {
+  const hands = new Hands({
+    locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}`
+  });
+  hands.setOptions({
+    maxNumHands: 1,
+    modelComplexity: 1,
+    minDetectionConfidence: 0.72,
+    minTrackingConfidence: 0.5
+  });
+  hands.onResults(onResults);
+
+  const cam = new Camera(videoEl, {
+    onFrame: async () => { await hands.send({ image: videoEl }); },
+    width: 1280, height: 720
+  });
+  cam.start();
+}
+
+function onResults(results) {
+  hCtx.clearRect(0, 0, handCanvas.width, handCanvas.height);
+
+  if (!results.multiHandLandmarks?.length) {
+    gestureBadge.textContent = '· NO HAND ·';
+    gestureBadge.classList.remove('on');
+    thumbsStart = null;
+    setRing(0);
+    holdRingWrap.classList.remove('visible');
+    return;
+  }
+
+  const lm = results.multiHandLandmarks[0];
+  drawConnectors(hCtx, lm, HAND_CONNECTIONS, { color: 'rgba(192,40,30,0.55)', lineWidth: 2 });
+  drawLandmarks(hCtx, lm, { color: 'rgba(255,80,60,0.8)', radius: 2.5 });
+
+  const gesture = detectGesture(lm);
+  gestureBadge.textContent = gesture ? `✦ ${gesture} ✦` : '· HAND ·';
+  gestureBadge.classList.toggle('on', !!gesture);
+
+  if (appState === 'waiting' && gesture === 'THUMBS UP') {
+    holdRingWrap.classList.add('visible');
+    if (!thumbsStart) thumbsStart = Date.now();
+    const pct = Math.min(1, (Date.now() - thumbsStart) / HOLD_MS);
+    setRing(pct);
+    if (pct >= 1) startCapture();
+  } else {
+    thumbsStart = null;
+    setRing(0);
+    if (appState === 'waiting') holdRingWrap.classList.remove('visible');
+  }
+}
+
+function detectGesture(lm) {
+  const thumbUp = lm[4].y < lm[3].y && lm[4].y < lm[2].y && lm[4].y < lm[5].y;
+  const idx = lm[8].y > lm[6].y;
+  const mid = lm[12].y > lm[10].y;
+  const ring = lm[16].y > lm[14].y;
+  const pink = lm[20].y > lm[18].y;
+  if (thumbUp && idx && mid && ring && pink) return 'THUMBS UP';
+
+  // Peace / V sign
+  const idxUp = lm[8].y < lm[6].y;
+  const midUp = lm[12].y < lm[10].y;
+  if (idxUp && midUp && ring && pink) return 'PEACE ✌';
+
+  return null;
+}
+
+function setRing(pct) {
+  holdRingFill.style.strokeDashoffset = CIRC * (1 - pct);
+}
+
+// ========== CAPTURE SEQUENCE ==========
+async function startCapture() {
+  if (appState !== 'waiting') return;
+  appState = 'capturing';
+  ambientActive = false;
+  photos = [];
+  holdRingWrap.classList.remove('visible');
+
+  // Reset strip UI
+  for (let i = 0; i < 4; i++) {
+    document.getElementById('slot'+i).innerHTML =
+      `<div class="slot-num">${i+1}</div><div class="slot-glow" id="glow${i}"></div>`;
+  }
+  document.getElementById('photoCounter').textContent = '0 / 4';
+
+  lightWord('CLICK', 200);  statusIcon.textContent = '📷';
+  statusMsg.textContent = 'GET READY...';
+
+  for (let i = 0; i < 4; i++) {
+    document.getElementById('glow'+i).classList.add('active');
+    await countdown(3);
+    await snap(i);
+    document.getElementById('glow'+i).classList.remove('active');
+    document.getElementById('photoCounter').textContent = `${i+1} / 4`;
+    if (i < 3) {
+      statusMsg.textContent = `${3-i} MORE TO GO...`;
+      await sleep(1000);
+    }
+  }
+
+  // Generate and save strip
+  statusMsg.textContent = 'SAVING STRIP...';
+  statusIcon.textContent = '💾';
+  lightWord('MAGIC', 220);
+
+  await generateAndSaveStrip();
+
+  appState = 'waiting';
+  ambientActive = true;
+  thumbsStart = null;
+  statusIcon.textContent = '👍';
+  statusMsg.textContent = 'SHOW THUMBS UP TO CAPTURE';
+}
+
+function countdown(secs) {
+  return new Promise(resolve => {
+    cntOverlay.style.display = 'flex';
+    cntOverlay.style.opacity = '1';
+    let n = secs;
+    cntNum.textContent = n;
+
+    const tick = setInterval(() => {
+      n--;
+      if (n <= 0) {
+        clearInterval(tick);
+        cntOverlay.style.opacity = '0';
+        setTimeout(resolve, 200);
+      } else {
+        cntNum.textContent = n;
+        cntNum.style.animation = 'none';
+        void cntNum.offsetWidth;
+        cntNum.style.animation = '';
+      }
+    }, 1000);
+  });
+}
+
+async function snap(idx) {
+  // Flash
+  flashEl.style.transition = 'none';
+  flashEl.style.opacity = '1';
+  await sleep(70);
+  flashEl.style.transition = 'opacity 0.5s ease';
+  flashEl.style.opacity = '0';
+
+  // Capture
+  cCtx.save();
+  cCtx.translate(captureCanvas.width, 0);
+  cCtx.scale(-1, 1);
+  cCtx.drawImage(videoEl, 0, 0);
+  cCtx.restore();
+
+  const dataUrl = captureCanvas.toDataURL('image/jpeg', 0.95);
+  photos.push(dataUrl);
+
+  // Show in slot
+  const slot = document.getElementById('slot'+idx);
+  slot.innerHTML = `<img src="${dataUrl}"><div class="slot-glow" id="glow${idx}"></div>`;
+}
+
+// ========== STRIP GENERATION ==========
+async function generateAndSaveStrip() {
+  // VERTICAL strip: 7cm wide × 20.8cm tall at 300 DPI
+  const DPI = 300;
+  const CM  = 0.393701;
+  const W = Math.round(7    * CM * DPI);  // ~827px wide
+  const H = Math.round(20.8 * CM * DPI);  // ~2457px tall
+
+  const strip = document.createElement('canvas');
+  strip.width  = W;
+  strip.height = H;
+  const ctx = strip.getContext('2d');
+
+  // Background
+  ctx.fillStyle = '#080606';
+  ctx.fillRect(0, 0, W, H);
+
+  // Outer border
+  ctx.strokeStyle = '#3a0808';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(4, 4, W - 8, H - 8);
+
+  // Inner accent line
+  ctx.strokeStyle = '#5a1010';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(12, 12, W - 24, H - 24);
+
+  // Load photos
+  const imgs = await Promise.all(photos.map(src => new Promise((res, rej) => {
+    const img = new Image();
+    img.onload  = () => res(img);
+    img.onerror = () => rej(new Error('Image load failed'));
+    img.src = src;
+  })));
+
+  // Layout: top label | 4 photos stacked | bottom label
+  const TOP_H  = 150;  // MAGIC 5.0 + tagline area
+  const BOT_H  = 80;   // date area
+  const PAD_H  = 18;   // horizontal padding
+  const GAP    = 10;   // gap between photos
+  const photoW = W - PAD_H * 2;
+  const photoH = Math.floor((H - TOP_H - BOT_H - GAP * 3) / 4);
+
+  imgs.forEach((img, i) => {
+    const x = PAD_H;
+    const y = TOP_H + i * (photoH + GAP);
+
+    // Dark photo bg
+    ctx.fillStyle = '#0a0202';
+    ctx.fillRect(x - 4, y - 4, photoW + 8, photoH + 8);
+
+    // Draw photo with film look
+    ctx.save();
+    ctx.filter = 'sepia(18%) contrast(110%) brightness(90%) saturate(92%)';
+    ctx.drawImage(img, x, y, photoW, photoH);
+    ctx.restore();
+
+    // Per-photo vignette
+    const vg = ctx.createRadialGradient(
+      x + photoW/2, y + photoH/2, photoH * 0.15,
+      x + photoW/2, y + photoH/2, photoH * 0.75
+    );
+    vg.addColorStop(0, 'transparent');
+    vg.addColorStop(1, 'rgba(0,0,0,0.40)');
+    ctx.fillStyle = vg;
+    ctx.fillRect(x, y, photoW, photoH);
+
+    // Frame
+    ctx.strokeStyle = '#200808';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, photoW, photoH);
+
+    // Number tag — bottom right corner
+    ctx.fillStyle = 'rgba(192,57,43,0.75)';
+    ctx.font = `bold ${Math.round(photoH * 0.08)}px monospace`;
+    ctx.textAlign = 'right';
+    ctx.fillText(`0${i+1}`, x + photoW - 6, y + photoH - 6);
+  });
+
+  // ---- TOP: MAGIC 5.0 label ----
+  ctx.textAlign = 'center';
+  const titleSize = Math.round(TOP_H * 0.52);
+  ctx.font = `bold ${titleSize}px serif`;
+  ctx.fillStyle = '#c0392b';
+  ctx.shadowColor = '#ff2a2a';
+  ctx.shadowBlur = 22;
+  ctx.fillText('MAGIC 5.0', W / 2, titleSize + 8);
+  ctx.shadowBlur = 0;
+
+  // IEEE MEC SB tagline
+  const tagSize = Math.round(TOP_H * 0.17);
+  ctx.font = `${tagSize}px monospace`;
+  ctx.fillStyle = '#7a4a25';
+  ctx.letterSpacing = '3px';
+  ctx.fillText('IEEE MEC SB', W / 2, titleSize + 8 + tagSize + 10);
+
+  // Decorative line below title block
+  ctx.strokeStyle = '#2a0808';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(PAD_H + 10, TOP_H - 8);
+  ctx.lineTo(W - PAD_H - 10, TOP_H - 8);
+  ctx.stroke();
+
+  // ---- BOTTOM: date label ----
+  ctx.font = `${Math.round(BOT_H * 0.28)}px monospace`;
+  ctx.fillStyle = '#3a1a1a';
+  ctx.textAlign = 'center';
+  ctx.fillText(
+    new Date().toLocaleDateString('en-US', { year:'numeric', month:'short', day:'numeric' }),
+    W / 2,
+    H - BOT_H * 0.25
+  );
+
+  // Film sprocket holes on left & right edges
+  ctx.fillStyle = '#0d0404';
+  const holeCount = 14;
+  for (let k = 0; k < holeCount; k++) {
+    const hy = TOP_H + k * ((H - TOP_H - BOT_H) / holeCount) + 6;
+    // left
+    ctx.beginPath(); ctx.roundRect(2, hy, 8, 14, 2); ctx.fill();
+    // right
+    ctx.beginPath(); ctx.roundRect(W - 10, hy, 8, 14, 2); ctx.fill();
+  }
+
+  // ---- ENCODE as JPEG ----
+  const dataUrl = strip.toDataURL('image/jpeg', 0.93);
+
+  if (!dataUrl || dataUrl.length < 500) {
+    showToast('✗ CANVAS ERROR');
+    console.error('Empty dataUrl, length:', dataUrl?.length);
+    return;
+  }
+
+  const ts       = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const filename = `magic-strip-${ts}.jpg`;
+
+  // ---- SAVE: try Node fs first (Electron), then browser download ----
+  if (_fs && SAVE_DIR) {
+    try {
+      if (!_fs.existsSync(SAVE_DIR)) _fs.mkdirSync(SAVE_DIR, { recursive: true });
+      const base64  = dataUrl.replace(/^data:[^;]+;base64,/, '');
+      const buf     = Buffer.from(base64, 'base64');
+      const outPath = _path.join(SAVE_DIR, filename);
+      _fs.writeFileSync(outPath, buf);
+      console.log('✓ Saved:', outPath, buf.length, 'bytes');
+      showToast(`✓ SAVED → ${outPath}`);
+    } catch (err) {
+      console.error('fs.writeFileSync failed:', err);
+      showToast(`✗ ERROR: ${err.message}`);
+    }
+  } else {
+    // Browser fallback — triggers download
+    const a = document.createElement('a');
+    a.download = filename;
+    a.href = dataUrl;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    showToast('✓ DOWNLOADED (browser mode)');
+  }
+}
+
+function showToast(msg) {
+  saveToast.textContent = msg;
+  saveToast.classList.add('show');
+  setTimeout(() => saveToast.classList.remove('show'), 3500);
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+</script>
+</body>
+</html>
